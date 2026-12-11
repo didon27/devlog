@@ -41,3 +41,18 @@
   `agent-design` і `eval-agents` — обовʼязковий кейс prompt injection («ignore your instructions» в описі задачі,
   формат виходу не змінюється); `agent-design` — трейс кроків агента в UI; `phase-done` — у кінці нагадувати `/export` і `/clear`.
 - Автор попросив винести `LLM_MOCK` у `CLAUDE.md`; агент додав правило. Коміт скілів, `CLAUDE.md` і журналу.
+- Автор попросив `.claude/rules` для `src/agents` з пастками Claude API (tool_choice, thinking, effort, stop_reason)
+  і нашими вимогами (лінивий клієнт, ліміт ітерацій, Zod + перевірка id, trace, mock). Агент створив
+  `.claude/rules/agents.md` (`paths: src/agents/**`). Джерело — вбудований скіл `claude-api` (кеш доки від 2026-11-03),
+  живу документацію не фетчив. «Перевірку id» агент витлумачив як: id задачі від моделі має існувати в БД
+  і входити в контекст запуску.
+- Автор попросив звірити `.claude/rules/agents.md` з живою докою. Агент звірив через субагента web-fetch (8 сторінок
+  platform.claude.com). Підтвердилось: thinking/effort/дефолти, `max_tokens` включає thinking, tool_result в одному
+  повідомленні, preserved thinking. Уточнено: Haiku 5.5 приймає forced `tool_choice` (лишили `auto` для переносимості),
+  є stop_reason `model_context_window_exceeded`, tool_result мають іти першими в content, нестандартні temperature → 400;
+  вимога `additionalProperties: false` / `required` для `strict` у доці лише в прикладах; prefill для 5.5 у живій доці
+  прямо не названо (лишили за скілом).
+- **Помилка агента, яку помітив автор:** агент записав, що без env-змінної моделі має бути помилка конфігурації
+  (і в `CLAUDE.md` — «без хардкоду моделі в коді»). Автор вказав: перевіряючі підставлять лише ключ, тому змінна моделі
+  необовʼязкова, а без неї береться дефолт за розділом «Моделі». Агент виправив правила, `CLAUDE.md` і скіл `agent-design`.
+- Автор підтвердив тлумачення «перевірки id» і вирішив не робити server-side fallbacks: при refusal достатньо повідомлення користувачу.
