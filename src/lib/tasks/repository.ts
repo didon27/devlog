@@ -1,0 +1,69 @@
+import { eq } from "drizzle-orm";
+import { getDb, type Db } from "@/db";
+import { tasks, type Task } from "@/db/schema";
+import { sortTasks } from "./sort";
+import type { CreateTaskInput, ListQuery, UpdateTaskInput } from "./validation";
+
+/** Помилка доменних правил (→ 400/404 у API). */
+export class TaskError extends Error {
+  constructor(
+    message: string,
+    public readonly code: "not_found" | "invalid",
+  ) {
+    super(message);
+  }
+}
+
+function checkParent(db: Db, parentId: number | null | undefined, selfId?: number) {
+  if (parentId == null) return;
+  if (parentId === selfId) throw new TaskError("Задача не може бути батьком самої себе", "invalid");
+  const parent = db.select().from(tasks).where(eq(tasks.id, parentId)).get();
+  if (!parent) throw new TaskError("Батьківську задачу не знайдено", "invalid");
+  if (parent.parentId != null) throw new TaskError("Вкладеність лише на один рівень", "invalid");
+  if (selfId != null) {
+    const hasChildren = db.select().from(tasks).where(eq(tasks.parentId, selfId)).get();
+    if (hasChildren)
+      throw new TaskError("Задача з підзадачами не може стати підзадачею", "invalid");
+  }
+}
+
+export function listTasks(query: ListQuery, db: Db = getDb()): Task[] {
+  const rows = query.status
+    ? db.select().from(tasks).where(eq(tasks.status, query.status)).all()
+    : db.select().from(tasks).all();
+  return sortTasks(rows, query.sort, query.order);
+}
+
+export function getTask(id: number, db: Db = getDb()): Task {
+  const task = db.select().from(tasks).where(eq(tasks.id, id)).get();
+  if (!task) throw new TaskError("Задачу не знайдено", "not_found");
+  return task;
+}
+
+export function createTask(input: CreateTaskInput, db: Db = getDb()): Task {
+  checkParent(db, input.parentId);
+  return db
+    .insert(tasks)
+    .values({ ...input, parentId: input.parentId ?? null })
+    .returning()
+    .get();
+}
+
+export function updateTask(id: number, input: UpdateTaskInput, db: Db = getDb()): Task {
+  getTask(id, db);
+  if (input.parentId !== undefined) checkParent(db, input.parentId, id);
+  return db
+    .update(tasks)
+    .set({ ...input, updatedAt: new Date().toISOString() })
+    .where(eq(tasks.id, id))
+    .returning()
+    .get();
+}
+
+/** Видаляє задачу; підзадачі зникають каскадом. Повертає кількість видалених підзадач. */
+export function deleteTask(id: number, db: Db = getDb()): { deletedChildren: number } {
+  getTask(id, db);
+  const children = db.select().from(tasks).where(eq(tasks.parentId, id)).all().length;
+  db.delete(tasks).where(eq(tasks.id, id)).run();
+  return { deletedChildren: children };
+}
