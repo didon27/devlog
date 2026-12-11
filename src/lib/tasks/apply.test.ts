@@ -13,20 +13,17 @@ beforeEach(() => {
 });
 
 describe("applyActions", () => {
-  it("створює підзадачі й оновлює задачу в одній транзакції", () => {
-    const parent = createTask(createTaskSchema.parse({ title: "P", description: "Старе" }), db);
+  it("створює кілька підзадач в одній транзакції", () => {
+    const parent = createTask(createTaskSchema.parse({ title: "P" }), db);
     const res = applyActions(
       parse([
         { type: "create_task", task: { title: "c1", parentId: parent.id } },
-        { type: "update_task", id: parent.id, patch: { priority: "high" } },
+        { type: "create_task", task: { title: "c2", parentId: parent.id } },
       ]),
       db,
     );
-    expect(res.map((r) => r.type)).toEqual(["create_task", "update_task"]);
-    const p = listTasks(q, db).find((t) => t.id === parent.id)!;
-    expect(p.priority).toBe("high");
-    expect(p.description).toBe("Старе");
-    expect(listTasks(q, db)).toHaveLength(2);
+    expect(res.map((r) => r.task.parentId)).toEqual([parent.id, parent.id]);
+    expect(listTasks(q, db)).toHaveLength(3);
   });
 
   it("помилка в будь-якій дії відкочує всі", () => {
@@ -34,7 +31,7 @@ describe("applyActions", () => {
       applyActions(
         parse([
           { type: "create_task", task: { title: "ok" } },
-          { type: "update_task", id: 999, patch: { status: "done" } },
+          { type: "create_task", task: { title: "bad", parentId: 999 } },
         ]),
         db,
       ),

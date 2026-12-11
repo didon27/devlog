@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # UserPromptSubmit: дописує промпт автора в docs/agent-sessions/<гілка>.md.
 # Окремий файл на гілку — щоб worktree-и не конфліктували.
-# Блоки, які IDE додає автоматично (виділення, відкритий файл), і службові сповіщення
-# фонових задач (task-notification) вирізаються.
+# Блоки, які IDE додає автоматично (виділення, відкритий файл, browser_instruction), і службові
+# сповіщення фонових задач (task-notification) вирізаються.
 set -euo pipefail
 
 input="$(cat)"
@@ -17,7 +17,7 @@ safe_branch="$(printf '%s' "$branch" | tr '/ ' '--')"
 prompt="$(jq -r '.prompt // empty' <<<"$input" \
   | perl -0pe 's{<system-reminder>(?:(?!</system-reminder>).)*?<task-notification>.*?</system-reminder>\s*}{}gs;
                  s{<task-notification>.*?</task-notification>\s*}{}gs;
-                 s{<(ide_selection|ide_opened_file)>.*?</\1>\s*}{}gs')"
+                 s{<(ide_selection|ide_opened_file|browser_instruction)>.*?</\1>\s*}{}gs')"
 # Порожній після чистки промпт (лише контекст IDE) не пишемо.
 [ -n "$(printf '%s' "$prompt" | tr -d '[:space:]')" ] || exit 0
 

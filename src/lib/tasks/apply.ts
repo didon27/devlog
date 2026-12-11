@@ -1,15 +1,12 @@
 import { z } from "zod";
 import { getDb, type Db } from "@/db";
 import type { Task } from "@/db/schema";
-import { createTask, TaskError, updateTask } from "./repository";
-import { createTaskSchema, updateTaskSchema } from "./validation";
-
-const id = z.number().int().positive();
+import { createTask, TaskError } from "./repository";
+import { createTaskSchema } from "./validation";
 
 /** Дії, які користувач підтвердив у UI після пропозиції агента. */
 export const applyActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create_task"), task: createTaskSchema }),
-  z.object({ type: z.literal("update_task"), id, patch: updateTaskSchema }),
 ]);
 
 export const applyRequestSchema = z.object({
@@ -30,8 +27,6 @@ export function applyActions(actions: ApplyAction[], db: Db = getDb()): ApplyRes
         switch (action.type) {
           case "create_task":
             return { type: action.type, task: createTask(action.task, tx) };
-          case "update_task":
-            return { type: action.type, task: updateTask(action.id, action.patch, tx) };
         }
       } catch (e) {
         if (e instanceof TaskError) throw new TaskError(`Дія #${index + 1}: ${e.message}`, e.code);
