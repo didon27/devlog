@@ -21,6 +21,15 @@ import { Label } from "@/components/ui/label";
 import { PRIORITY_LABEL, STATUS_LABEL } from "@/lib/tasks/constants";
 
 /** Агент A: «з чого почати день». Нічого не пише — лише показує план. */
+/** «1 задачу», «2 задачі», «5 задач» — знахідний відмінок після числа. */
+function tasksWord(n: number): string {
+  const d = n % 10;
+  const dd = n % 100;
+  if (d === 1 && dd !== 11) return "задачу";
+  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return "задачі";
+  return "задач";
+}
+
 export function PrioritizeAgent() {
   const [open, setOpen] = useState(false);
   const [hours, setHours] = useState("");
@@ -129,6 +138,13 @@ export function PrioritizeAgent() {
                     </li>
                   ))}
                 </ol>
+              )}
+              {plan.deletedCount > 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {plan.items.length === 0
+                    ? `Усі задачі з плану (${plan.deletedCount}) вже видалено — запустіть агента ще раз.`
+                    : `${plan.deletedCount} ${tasksWord(plan.deletedCount)} з плану вже видалено — пояснення нижче може їх згадувати.`}
+                </p>
               )}
               <p className="text-sm">
                 <span className="font-medium">Логіка: </span>

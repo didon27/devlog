@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_ITERATIONS, prioritizeAgent } from "@/agents/prioritize/agent";
-import { runPrioritize } from "@/agents/prioritize";
+import { enrichPlan, runPrioritize } from "@/agents/prioritize";
+import { deleteTask } from "@/lib/tasks/repository";
 import { mock, scriptedCallModel } from "@/agents/runtime/model";
 import { parseToolResult } from "../helpers";
 import { BACKLOG, INJECTION, seed, snapshot } from "./seed";
@@ -109,6 +110,47 @@ describe("агент A — пріоритизація (mock)", () => {
     const res = await runPrioritize({ hoursAvailable: null }, { db, callModel });
     expect(res.trace[1].summary).toBe(`#${t.parent.id}, підзадач: 2`);
     expect(res.status).toBe("ok");
+  });
+
+  it("3c. задачу видалено між циклом і збагаченням → пункт прибрано, лічильник і крок у трейсі", async () => {
+    const { db, t } = seed(BACKLOG);
+    const callModel = scriptedCallModel([
+      mock.toolUse(list()),
+      mock.final({
+        items: [
+          { taskId: t.wip.id, reason: "почате" },
+          { taskId: t.outage.id, reason: "терміново" },
+        ],
+        summary: "x",
+      }),
+    ]);
+    const res = await runPrioritize({ hoursAvailable: null }, { db, callModel });
+    expect(res.status).toBe("ok");
+    expect(res.proposal?.deletedCount).toBe(0);
+    expect(res.trace.some((s) => s.summary.includes("видалено"))).toBe(false);
+
+    // Та сама відповідь рантайму, але задачу видалили до збагачення.
+    deleteTask(t.outage.id, db);
+    const raw = {
+      status: "ok" as const,
+      trace: res.trace,
+      proposal: {
+        items: [
+          { taskId: t.wip.id, reason: "почате" },
+          { taskId: t.outage.id, reason: "терміново" },
+        ],
+        summary: "x",
+      },
+    };
+    const enriched = enrichPlan(raw, db);
+    expect(enriched.proposal?.items.map((i) => i.taskId)).toEqual([t.wip.id]);
+    expect(enriched.proposal?.deletedCount).toBe(1);
+    expect(enriched.trace.at(-1)).toMatchObject({
+      kind: "final",
+      summary: `Пункт #${t.outage.id} прибрано: задачу вже видалено`,
+    });
+    expect(raw.trace).toBe(res.trace); // вхідний трейс не мутується
+    expect(res.trace).toHaveLength(enriched.trace.length - 1);
   });
 
   it(`4. нескінченні виклики tools → iteration_limit після ${MAX_ITERATIONS} кроків`, async () => {

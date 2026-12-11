@@ -107,7 +107,9 @@ function getTaskDetails(ctx: RunContext, id: number) {
   const task = all.find((t) => t.id === id);
   // Id береться лише з того, що модель уже бачила; «чужий» або вигаданий — помилка для моделі.
   if (!task || ctx.unknownIds([id]).length)
-    throw new ToolError(`Задача #${id} не знайдена серед переданих тобі. Бери id лише з list_tasks.`);
+    throw new ToolError(
+      `Задача #${id} не знайдена серед переданих тобі. Бери id лише з list_tasks.`,
+    );
   const parent = task.parentId != null ? all.find((t) => t.id === task.parentId) : undefined;
   const subtasks = all
     .filter((t) => t.parentId === id)

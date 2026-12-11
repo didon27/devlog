@@ -38,4 +38,9 @@ export type PlanItem = {
   priority: Priority;
   parentId: number | null;
 };
-export type PrioritizePlan = { items: PlanItem[]; summary: string };
+export type PrioritizePlan = {
+  items: PlanItem[];
+  summary: string;
+  /** Скільки пунктів плану прибрано: задачу видалили між циклом агента і збагаченням з БД. */
+  deletedCount: number;
+};
