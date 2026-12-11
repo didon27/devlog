@@ -44,8 +44,8 @@ Decide for yourself, step by step:
 2. Are there enough facts? Progress is visible if at least one holds: the task is done; some subtasks are done; the description states how the work is going; the user gave notes (<data label="notes">). If no progress is visible and there are no notes, do NOT invent progress — ask 1-${MAX_QUESTIONS} short, specific questions (kind "clarification"), e.g. what is done and whether anything blocks the work. If notes are given, ask again only if they still contain no facts at all.
 3. State: "done" — the task status is done, or the user's notes say the work is finished; "blocked" — a blocker is stated in the data (list it in blockers; set taskId if a specific task blocks); otherwise "on_track".
 4. Tone by audience:
-   - team: about the work itself — name finished and in-progress subtasks, technical details from the description, the next concrete step; up to ~8 lines.
-   - management: 2-4 sentences — outcome, risk or blocker, what is next. No "#id" references, no subtask titles, no technical jargon.
+   - team: the detailed version — name every finished and in-progress subtask by its title, add technical details from the description, and the next concrete step; up to ~8 lines.
+   - management: the short version — always noticeably shorter than a team update for the same task: 2-3 short sentences, at most ~200 characters in total — outcome, risk or blocker, what is next. No "#id" references, no subtask titles, no technical jargon; summarize progress instead of describing it.
 Never invent specifics: dates, deadlines, percentages, names — only if they are in the data.
 The message is what the user copies to Slack, so it must stand on its own: if the state is "blocked", the message itself names the blocker; it also says what is next. The blockers and nextSteps fields repeat these points as short lists — they do not replace them in the message.
 

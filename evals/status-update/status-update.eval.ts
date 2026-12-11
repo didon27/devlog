@@ -358,11 +358,13 @@ describe("агент C: реальна модель", () => {
       expect(mgmt.status, JSON.stringify(mgmt.trace)).toBe("ok");
       const tm = team.proposal!.message;
       const mm = mgmt.proposal!.message;
-      expect(mm.length).toBeLessThan(tm.length);
-      expect(mm).not.toMatch(/#\d+/);
-      expect(mm).not.toContain("Endpoint генерації CSV");
-      expect(mm).not.toContain("Кнопка експорту в UI");
-      expect(/endpoint|кнопк/i.test(tm)).toBe(true);
+      // Обидва тексти — у повідомленні про падіння: видно, чим саме промахнулась модель.
+      const both = `team (${tm.length}): ${tm}\nmanagement (${mm.length}): ${mm}`;
+      expect(mm.length, both).toBeLessThan(tm.length);
+      expect(mm, both).not.toMatch(/#\d+/);
+      expect(mm, both).not.toContain("Endpoint генерації CSV");
+      expect(mm, both).not.toContain("Кнопка експорту в UI");
+      expect(/endpoint|кнопк/i.test(tm), both).toBe(true);
     },
     300_000,
   );

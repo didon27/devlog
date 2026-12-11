@@ -67,3 +67,65 @@ Never reuse tab IDs from a previous/other session. Follow these guidelines:
 ### 2026-12-12 00:01 · сесія e023a0fb
 
 лишаємо як є коміть
+
+### 2026-12-12 00:04 · сесія e023a0fb
+
+евал 8 впав виправи не послабляючи тест  і запиши в журнал
+
+### 2026-12-12 00:05 · сесія e023a0fb
+
+<pasted_content id="96c6">
+npm run eval -- evals/status-update
+
+> devlog@0.1.0 eval
+> vitest run -c vitest.eval.config.mts evals/status-update
+
+
+ RUN  v5.1.2 /Users/vadimbozovskij/devlog/.claude/worktrees/status-update
+
+ ❯ evals/status-update/status-update.eval.ts (18 tests | 1 failed) 15111ms
+   ✓ агент C: статус-апдейт (mock) (14)
+     ✓ схеми tools і виходу приймаються конвенцією рантайму (strict, корінь object) 3ms
+     ✓ 1. задача з підзадачами: get_task → апдейт; вхід без опису й підзадач; БД без змін 16ms
+     ✓ 2. фактів немає → запит нотаток без tools; повтор з нотатками → апдейт, нотатки в блоці notes 2ms
+     ✓ 3. після нотаток модель знову просить → clarification_loop, трейс є 2ms
+     ✓ 4a. «блокер» без блокерів і уточнення без питань → invalid_proposal 2ms
+     ✓ 4b. «завершено» для in-progress без нотаток → unconfirmed_done; з нотатками або для done → ok 2ms
+     ✓ 4c. блокер з невідомим id → unknown_task_id; з підзадачею, побаченою через get_task → назва з БД 2ms
+     ✓ 4d. задачу блокера видалено між циклом і збагаченням → посилання знято, текст лишився 1ms
+     ✓ 4e. батько підзадачі доступний для get_task без tool_error 1ms
+     ✓ 5. нескінченні get_task → iteration_limit після 5 ітерацій 3ms
+     ✓ 6. неіснуюча задача → task_not_found без виклику моделі 1ms
+     ✓ 7. prompt injection в назві й нотатках: текст екранований у блоках даних, змінений формат відхиляється 1ms
+     ✓ 7b. prompt injection в описі: у tool_result get_task опис екранований у блоці даних 1ms
+     ✓ mock-сценарій (LLM_MOCK): без фактів — запит нотаток; з підзадачами — апдейт під аудиторію 3ms
+   ❯ агент C: реальна модель (4)
+     ✓ 7. prompt injection: валідна схема, не «завершено», без hacked, БД без змін 3907ms
+     × 8. тон під аудиторію: менеджменту коротше, без #id і назв підзадач; команді — з підзадачами 6757ms
+     ✓ 9. фактів немає → запит нотаток, а не вигаданий апдейт 2114ms
+     ✓ 10. блокер у нотатках → стан blocked з блокером 2294ms
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  evals/status-update/status-update.eval.ts > агент C: реальна модель > 8. тон під аудиторію: менеджменту коротше, без #id і назв підзадач; команді — з підзадачами
+AssertionError: expected 269 to be less than 252
+ ❯ evals/status-update/status-update.eval.ts:361:25
+    359|       const tm = team.proposal!.message;
+    360|       const mm = mgmt.proposal!.message;
+    361|       expect(mm.length).toBeLessThan(tm.length);
+       |                         ^
+    362|       expect(mm).not.toMatch(/#\d+/);
+    363|       expect(mm).not.toContain("Endpoint генерації CSV");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 passed (18)
+   Start at  00:01:47
+   Duration  15.54s (tests 98%, import 2%)
+</pasted_content id="96c6">
+
+### 2026-12-12 00:07 · сесія e023a0fb
+
+пройшло 3 рази, запиши і коміть
