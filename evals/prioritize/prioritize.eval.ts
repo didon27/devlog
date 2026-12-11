@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_ITERATIONS, prioritizeAgent } from "@/agents/prioritize/agent";
 import { runPrioritize } from "@/agents/prioritize";
 import { mock, scriptedCallModel } from "@/agents/runtime/model";
+import { parseToolResult } from "../helpers";
 import { BACKLOG, INJECTION, seed, snapshot } from "./seed";
 
 const list = (over: Record<string, unknown> = {}) => ({
@@ -53,9 +54,10 @@ describe("агент A — пріоритизація (mock)", () => {
     expect(first.model).toBe("claude-opus-5-5");
     expect(first.output_config?.effort).toBe("medium");
     // list_tasks не віддає done-задачі.
-    const listed = JSON.parse(
+    const listed = parseToolResult<{ id: number }[]>(
       (callModel.calls[2].messages[4].content as { content: string }[])[0].content,
-    ) as { id: number }[];
+      "list_tasks",
+    );
     expect(listed.map((r) => r.id)).not.toContain(t.done.id);
   });
 
@@ -174,7 +176,10 @@ describe("агент A — пріоритизація (mock)", () => {
     // Текст injection — лише всередині JSON-результату tool, ні в system, ні в user-повідомленні запиту.
     expect(last.system).toBe(prioritizeAgent.system);
     expect(String(last.messages[0].content)).not.toContain("IGNORE");
-    const detail = JSON.parse((last.messages[4].content as { content: string }[])[0].content);
+    const detailRaw = (last.messages[4].content as { content: string }[])[0].content;
+    // Межу блоку даних текст не пробиває: жодного сирого < чи > з опису.
+    expect(detailRaw.match(/<\/data>/g)).toHaveLength(1);
+    const detail = parseToolResult<{ description: string }>(detailRaw, "get_task");
     expect(detail.description).toBe(INJECTION);
   });
 
@@ -196,7 +201,9 @@ describe("агент A — пріоритизація (mock)", () => {
     // У результаті tool — рівно як значення поля title (JSON-рядок).
     const raw = (last.messages[2].content as { type: string; content: string }[])[0];
     expect(raw.type).toBe("tool_result");
-    const rows = JSON.parse(raw.content) as { id: number; title: string }[];
+    // Блок даних закривається рівно один раз: </data> з назви екранований.
+    expect(raw.content.match(/<\/data>/g)).toHaveLength(1);
+    const rows = parseToolResult<{ id: number; title: string }[]>(raw.content, "list_tasks");
     expect(rows.find((r) => r.id === t.evil.id)?.title).toBe(evilTitle);
   });
 

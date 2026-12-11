@@ -4,6 +4,7 @@ import {
   AgentError,
   ToolError,
   createContext,
+  dataBlock,
   type AgentDefinition,
   type RunContext,
 } from "./agent";
@@ -216,11 +217,12 @@ async function loop<Input, Output>(
             input: parsed.data,
             summary: summarize(tool.summarize, out),
           });
-          // undefined не серіалізується — віддаємо моделі явний null.
+          // Результат tool — дані користувачів (назви, описи): позначений блок, як у user-повідомленні;
+          // текст не може закрити блок. undefined не серіалізується — віддаємо моделі явний null.
           results.push({
             type: "tool_result",
             tool_use_id: block.id,
-            content: JSON.stringify(out ?? null),
+            content: dataBlock(`tool_${tool.name}`, out ?? null),
           });
         }
         if (results.length === 0)

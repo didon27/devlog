@@ -3,7 +3,7 @@ import { ToolError } from "@/agents/runtime/agent";
 import { runAgent } from "@/agents/runtime/loop";
 import { mock, scriptedCallModel } from "@/agents/runtime/model";
 import { listTasks } from "@/lib/tasks/repository";
-import { seededDb } from "../helpers";
+import { parseToolResult, seededDb } from "../helpers";
 import { fixtureAgent, plan } from "./fixture-agent";
 
 const q = { sort: "createdAt", order: "asc" } as const;
@@ -38,8 +38,13 @@ describe("рантайм агентів (mock)", () => {
     // Другий виклик містить відповідь асистента без змін і tool_result першим блоком.
     const second = callModel.calls[1].messages;
     expect(second[1].role).toBe("assistant");
-    const results = second[2].content as { type: string; tool_use_id: string }[];
+    const results = second[2].content as { type: string; tool_use_id: string; content: string }[];
     expect(results[0].type).toBe("tool_result");
+    // Результат tool — позначений блок даних, не голий JSON.
+    expect(parseToolResult<{ title: string }[]>(results[0].content, "list_tasks")).toEqual([
+      { id: tasks[0].id, title: "A" },
+      { id: tasks[1].id, title: "B" },
+    ]);
   });
 
   it("параметри запиту: strict tools, effort і JSON-формат у output_config, без thinking/temperature", async () => {
@@ -286,7 +291,7 @@ describe("рантайм агентів: межі і контракти", () => 
     ]);
     await runAgent(agent, { hint: "" }, { db, callModel });
     const results = callModel.calls[1].messages[2].content as { content: string }[];
-    expect(results[0].content).toBe("null");
+    expect(results[0].content).toBe('<data label="tool_list_tasks">\nnull\n</data>');
   });
 
   it("stop_reason помилки записано в трейс", async () => {
