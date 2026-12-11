@@ -29,7 +29,9 @@ export const fixtureAgent: AgentDefinition<{ hint: string }, FixtureOutput> = {
   effort: "low",
   maxTokens: 4000,
   maxIterations: 3,
-  system: "Test agent.",
+  system:
+    "You are a test planning agent. First call list_tasks (status: null) to see the tasks. " +
+    'Then answer with kind "plan": taskIds — ids of up to 2 tasks to do first, note — one short sentence, questions — null.',
   tools: [
     defineTool({
       name: "list_tasks",

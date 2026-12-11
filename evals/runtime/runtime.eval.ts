@@ -90,9 +90,7 @@ describe("рантайм агентів (mock)", () => {
   });
 
   it("id існує в БД, але не входив у контекст запуску → unknown_task_id", async () => {
-    const { run } = setup((tasks) => [
-      mock.final(plan([tasks[1].id], "")),
-    ]);
+    const { run } = setup((tasks) => [mock.final(plan([tasks[1].id], ""))]);
     expect((await run()).error?.code).toBe("unknown_task_id");
   });
 
@@ -192,7 +190,7 @@ describe("рантайм агентів (mock)", () => {
 it("дані задач передаються в позначеному блоці, не в system", async () => {
   const { callModel, run } = setup([mock.final(plan([], ""))]);
   await run();
-  expect(callModel.calls[0].system).toBe("Test agent.");
+  expect(callModel.calls[0].system).toBe(fixtureAgent.system);
   expect(callModel.calls[0].messages[0].content).toContain('<data label="hint">');
 });
 
