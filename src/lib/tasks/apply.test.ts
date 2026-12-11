@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db";
-import { applyActions, applyRequestSchema, appendedDescription } from "./apply";
+import { applyActions, applyRequestSchema } from "./apply";
 import { createTask, listTasks, TaskError } from "./repository";
 import { createTaskSchema } from "./validation";
 
@@ -13,20 +13,19 @@ beforeEach(() => {
 });
 
 describe("applyActions", () => {
-  it("створює підзадачі, оновлює і доповнює опис в одній транзакції", () => {
+  it("створює підзадачі й оновлює задачу в одній транзакції", () => {
     const parent = createTask(createTaskSchema.parse({ title: "P", description: "Старе" }), db);
     const res = applyActions(
       parse([
         { type: "create_task", task: { title: "c1", parentId: parent.id } },
         { type: "update_task", id: parent.id, patch: { priority: "high" } },
-        { type: "append_to_description", id: parent.id, text: "Нове", source: "Slack" },
       ]),
       db,
     );
-    expect(res.map((r) => r.type)).toEqual(["create_task", "update_task", "append_to_description"]);
+    expect(res.map((r) => r.type)).toEqual(["create_task", "update_task"]);
     const p = listTasks(q, db).find((t) => t.id === parent.id)!;
     expect(p.priority).toBe("high");
-    expect(p.description).toBe("Старе\n\n— Доповнено (Slack):\nНове");
+    expect(p.description).toBe("Старе");
     expect(listTasks(q, db)).toHaveLength(2);
   });
 
@@ -60,9 +59,5 @@ describe("applyActions", () => {
       applyRequestSchema.safeParse({ actions: [{ type: "create_task", task: { title: " " } }] })
         .success,
     ).toBe(false);
-  });
-
-  it("доповнення порожнього опису — без зайвих відступів", () => {
-    expect(appendedDescription("", "x", "Slack")).toBe("— Доповнено (Slack):\nx");
   });
 });

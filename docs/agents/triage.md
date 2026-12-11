@@ -125,7 +125,7 @@ const triageOutput = z.object({
 
 «Застосувати» → `/api/apply` з `create_task { title, description, priority, status: "todo" }` однією транзакцією
 (валідація як у CRUD). Немає `create` → кнопки вибору немає, діалог показує «Нових задач немає.».
-Дію `append_to_description` у `/api/apply` (зроблена під `merge`) D не використовує; endpoint не чіпаємо.
+Дію `append_to_description` (робилась під `merge`) після мерджу прибрано з `/api/apply` рішенням автора.
 
 ## Трейс у UI
 
