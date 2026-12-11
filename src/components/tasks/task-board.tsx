@@ -11,9 +11,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { space } from "@/components/ui/spacing";
 import type { Task } from "@/db/schema";
 import { STATUSES, STATUS_LABEL, type Status } from "@/lib/tasks/constants";
+import type { SubtaskProgress } from "@/lib/tasks/repository";
+import { plural } from "@/lib/tasks/format";
 import { groupTasks } from "@/lib/tasks/sort";
+import { cn } from "@/lib/utils";
 import { PrioritizeAgent } from "@/components/agents/prioritize/prioritize-agent";
 import { TriageAgent } from "@/components/agents/triage/triage-agent";
 import { tasksApi } from "./api";
@@ -21,8 +25,15 @@ import { NativeSelect } from "./native-select";
 import { TaskForm, type FormTarget } from "./task-form";
 import { TaskItem, type TaskActions } from "./task-item";
 
-export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
+export function TaskBoard({
+  initialTasks,
+  initialProgress,
+}: {
+  initialTasks: Task[];
+  initialProgress: SubtaskProgress;
+}) {
   const [tasks, setTasks] = useState(initialTasks);
+  const [progress, setProgress] = useState(initialProgress);
   const [status, setStatus] = useState<Status | "all">("all");
   const [sort, setSort] = useState<"priority" | "createdAt">("createdAt");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
@@ -52,7 +63,8 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
       try {
         const list = await tasksApi.list(qs);
         if (requestId !== latestRequest.current) return;
-        setTasks(list);
+        setTasks(list.tasks);
+        setProgress(list.progress);
         setError(null);
       } catch (e) {
         if (requestId !== latestRequest.current) return;
@@ -90,9 +102,12 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
     },
     onEdit: (task) => setForm({ mode: "edit", task }),
     onDelete: async (task) => {
-      // Рахуємо підзадачі по всій БД, а не лише по поточному фільтру.
-      const all = await tasksApi.list(new URLSearchParams()).catch(() => tasks);
-      setChildCount(all.filter((x) => x.parentId === task.id).length);
+      // Свіжий прогрес по всій БД: кількість для попередження про каскад не має бути застарілою.
+      const fresh = await tasksApi
+        .list(new URLSearchParams())
+        .then((r) => r.progress)
+        .catch(() => progress);
+      setChildCount(fresh[task.id]?.total ?? 0);
       setToDelete(task);
     },
     onAddSubtask: (task) => setForm({ mode: "create", parentId: task.id, parentTitle: task.title }),
@@ -115,8 +130,11 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
   }
 
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={cn("grid", space.section)}>
+      <div className={cn("flex flex-wrap items-center", space.group)}>
+        <Button onClick={() => setForm({ mode: "create", parentId: null })}>
+          <Plus /> Нова задача
+        </Button>
         <NativeSelect
           aria-label="Фільтр за статусом"
           value={status}
@@ -146,13 +164,10 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
           <option value="asc">{sort === "priority" ? "Низький → високий" : "Спершу старі"}</option>
         </NativeSelect>
         {/* Точки монтування агентів A і D. */}
-        <div className="ml-auto flex gap-2">
+        <div className={cn("ml-auto flex", space.group)}>
           <PrioritizeAgent />
           <TriageAgent onChanged={() => void refresh()} />
         </div>
-        <Button onClick={() => setForm({ mode: "create", parentId: null })}>
-          <Plus /> Нова задача
-        </Button>
       </div>
 
       {error && (
@@ -162,14 +177,19 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
       )}
 
       {grouped.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+        <p
+          className={cn(
+            "rounded-lg border border-dashed text-center text-sm text-muted-foreground",
+            space.empty,
+          )}
+        >
           Задач немає. Створіть першу.
         </p>
       ) : (
-        <div className="grid gap-2">
+        <div className={cn("grid", space.group)}>
           {grouped.map((t) => (
-            <div key={t.id} className="grid gap-2">
-              <TaskItem task={t} actions={actions} />
+            <div key={t.id} className={cn("grid", space.group)}>
+              <TaskItem task={t} progress={progress[t.id]} actions={actions} />
               {t.children.map((c) => (
                 <TaskItem key={c.id} task={c} isChild actions={actions} />
               ))}
@@ -194,7 +214,7 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
             <DialogDescription>
               «{toDelete?.title}»
               {childCount > 0
-                ? ` має ${childCount} підзадач(і) — їх буде видалено разом з нею.`
+                ? ` має ${childCount} ${plural(childCount, ["підзадачу", "підзадачі", "підзадач"])} — ${childCount === 1 ? "її" : "їх"} буде видалено разом з нею.`
                 : " буде видалено безповоротно."}
             </DialogDescription>
           </DialogHeader>

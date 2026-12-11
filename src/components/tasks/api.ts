@@ -1,4 +1,5 @@
 import type { Task } from "@/db/schema";
+import type { SubtaskProgress } from "@/lib/tasks/repository";
 import type { CreateTaskInput, UpdateTaskInput } from "@/lib/tasks/validation";
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
@@ -13,7 +14,8 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const tasksApi = {
-  list: (qs: URLSearchParams) => call<{ tasks: Task[] }>(`/api/tasks?${qs}`).then((r) => r.tasks),
+  list: (qs: URLSearchParams) =>
+    call<{ tasks: Task[]; progress: SubtaskProgress }>(`/api/tasks?${qs}`),
   create: (input: Partial<CreateTaskInput>) =>
     call<{ task: Task }>("/api/tasks", { method: "POST", body: JSON.stringify(input) }),
   update: (id: number, input: UpdateTaskInput) =>

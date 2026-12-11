@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { count, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb, type DbLike, type ReadDb } from "@/db";
 import { tasks, type Task } from "@/db/schema";
 import { sortTasks } from "./sort";
@@ -66,4 +66,23 @@ export function deleteTask(id: number, db: DbLike = getDb()): { deletedChildren:
   const children = db.select().from(tasks).where(eq(tasks.parentId, id)).all().length;
   db.delete(tasks).where(eq(tasks.id, id)).run();
   return { deletedChildren: children };
+}
+
+export type SubtaskProgress = Record<number, { done: number; total: number }>;
+
+/** Прогрес підзадач по всій БД (не залежить від фільтра списку): parentId → виконано / усього. */
+export function subtaskProgress(db: ReadDb = getDb()): SubtaskProgress {
+  const rows = db
+    .select({
+      parentId: tasks.parentId,
+      total: count(),
+      done: sql<number>`sum(case when ${tasks.status} = 'done' then 1 else 0 end)`,
+    })
+    .from(tasks)
+    .where(isNotNull(tasks.parentId))
+    .groupBy(tasks.parentId)
+    .all();
+  return Object.fromEntries(
+    rows.map((r) => [r.parentId!, { done: Number(r.done), total: r.total }]),
+  );
 }

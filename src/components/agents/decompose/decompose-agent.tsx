@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Split } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { DecomposeProposal, QA } from "@/agents/decompose/schema";
 import { MAX_CLARIFICATION_ROUNDS } from "@/agents/decompose/schema";
 import { AgentButton } from "@/components/agents/shared/agent-button";
@@ -11,6 +11,8 @@ import { ProposalDialog, type ProposalItem } from "@/components/agents/shared/pr
 import { useAgentRun } from "@/components/agents/shared/use-agent-run";
 import { NativeSelect } from "@/components/tasks/native-select";
 import { Button } from "@/components/ui/button";
+import { space } from "@/components/ui/spacing";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -70,7 +72,7 @@ export function DecomposeAgent({ task, onChanged }: { task: Task; onChanged?: ()
 
   return (
     <>
-      <AgentButton label="Розбити на підзадачі" icon={Split} onClick={start} iconOnly />
+      <AgentButton label="Розбити" context={task.title} onClick={start} />
       <Dialog open={open && !reviewing} onOpenChange={(o) => !o && close()}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
@@ -79,7 +81,10 @@ export function DecomposeAgent({ task, onChanged }: { task: Task; onChanged?: ()
           </DialogHeader>
 
           {agent.loading && (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <p
+              role="status"
+              className={cn("flex items-center text-sm text-muted-foreground", space.group)}
+            >
               <Loader2 className="size-4 animate-spin" /> Агент думає…
             </p>
           )}
@@ -110,10 +115,10 @@ export function DecomposeAgent({ task, onChanged }: { task: Task; onChanged?: ()
           )}
 
           {proposal && (
-            <div className="grid gap-3 text-sm">
+            <div className={cn("grid text-sm", space.section)}>
               <p>{proposal.rationale}</p>
               {proposal.existing.length > 0 && (
-                <div>
+                <div className={cn("grid", space.stack)}>
                   <p className="font-medium">Вже є</p>
                   <ul className="list-disc pl-5 text-muted-foreground">
                     {proposal.existing.map((e) => (
@@ -211,7 +216,7 @@ function Clarification({
   const ready = answers.every((a) => a.trim());
   return (
     <form
-      className="grid gap-3"
+      className={cn("grid", space.section)}
       onSubmit={(e) => {
         e.preventDefault();
         if (ready)
@@ -222,7 +227,7 @@ function Clarification({
         Агенту бракує деталей (раунд {round} з {MAX_CLARIFICATION_ROUNDS}).
       </p>
       {questions.map((q, i) => (
-        <div key={i} className="grid gap-1">
+        <div key={i} className={cn("grid", space.field)}>
           <Label htmlFor={`q-${i}`}>{q}</Label>
           <Textarea
             id={`q-${i}`}
@@ -254,8 +259,8 @@ function SubtaskEditor({
   const set = (patch: Partial<CreateAction["task"]>) =>
     edit({ ...action, task: { ...t, ...patch } });
   return (
-    <div className="grid gap-1.5">
-      <div className="flex gap-2">
+    <div className={cn("grid", space.group)}>
+      <div className={cn("flex", space.group)}>
         <Input
           aria-label="Назва підзадачі"
           maxLength={200}

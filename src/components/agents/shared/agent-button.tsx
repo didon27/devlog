@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,21 +14,21 @@ import { useAgentAvailability } from "./availability";
 import { NoKeyNotice } from "./no-key-notice";
 
 /**
- * Кнопка агента. Без ключа (і без mock) показує, що ключа немає, замість запуску.
- * comingSoon — заглушка до реалізації агента (фази 3–4 замінюють свою).
+ * Кнопка агента: завжди з підписом і значком ✦ (AI), щоб агентні дії відрізнялись від звичайних.
+ * Без ключа (і без mock) показує, що ключа немає, замість запуску.
+ * comingSoon — заглушка до реалізації агента (фаза 4 замінює свою).
  */
 export function AgentButton({
   label,
-  icon: Icon,
+  context,
   onClick,
   comingSoon,
-  iconOnly,
 }: {
   label: string;
-  icon: LucideIcon;
+  /** Для чого кнопка (напр. назва задачі в рядку): розрізняє однакові кнопки для скрінрідера. */
+  context?: string;
   onClick?: () => void;
   comingSoon?: boolean;
-  iconOnly?: boolean;
 }) {
   const { available } = useAgentAvailability();
   const [notice, setNotice] = useState<"no_key" | "soon" | null>(null);
@@ -43,13 +43,12 @@ export function AgentButton({
     <>
       <Button
         variant="outline"
-        size={iconOnly ? "icon" : "sm"}
-        aria-label={label}
-        title={comingSoon ? `${label} (скоро)` : label}
+        aria-label={context ? `${label}: ${context}` : undefined}
+        title={comingSoon ? `${label} (скоро)` : undefined}
         onClick={handleClick}
       >
-        <Icon />
-        {!iconOnly && label}
+        <Sparkles className="text-violet-500" aria-hidden />
+        {label}
       </Button>
       <Dialog open={notice !== null} onOpenChange={(open) => !open && setNotice(null)}>
         <DialogContent>

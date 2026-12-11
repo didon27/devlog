@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { space } from "@/components/ui/spacing";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,14 +93,14 @@ function Body({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className={cn("grid", space.section)}>
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription>{description}</DialogDescription>}
       </DialogHeader>
-      <ul className="grid max-h-[60vh] gap-2 overflow-y-auto">
+      <ul className={cn("grid max-h-[60vh] overflow-y-auto", space.group)}>
         {items.map((item) => (
-          <li key={item.key} className="flex gap-3 rounded-lg border p-2">
+          <li key={item.key} className={cn("flex rounded-lg border", space.columns, space.card)}>
             <input
               type="checkbox"
               aria-label="Застосувати пункт"

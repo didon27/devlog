@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { space } from "@/components/ui/spacing";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,11 +102,11 @@ function FormBody({
       : "Нова задача";
 
   return (
-    <form onSubmit={submit} className="grid gap-4" noValidate>
+    <form onSubmit={submit} className={cn("grid", space.section)} noValidate>
       <DialogHeader>
         <DialogTitle>{heading}</DialogTitle>
       </DialogHeader>
-      <div className="grid gap-1.5">
+      <div className={cn("grid", space.field)}>
         <Label htmlFor="task-title">Назва</Label>
         <Input
           id="task-title"
@@ -114,7 +116,7 @@ function FormBody({
           autoFocus
         />
       </div>
-      <div className="grid gap-1.5">
+      <div className={cn("grid", space.field)}>
         <Label htmlFor="task-desc">Опис</Label>
         <Textarea
           id="task-desc"
@@ -123,8 +125,8 @@ function FormBody({
           rows={4}
         />
       </div>
-      <div className="flex gap-4">
-        <div className="grid gap-1.5">
+      <div className={cn("flex", space.section)}>
+        <div className={cn("grid", space.field)}>
           <Label htmlFor="task-status">Статус</Label>
           <NativeSelect
             id="task-status"
@@ -138,7 +140,7 @@ function FormBody({
             ))}
           </NativeSelect>
         </div>
-        <div className="grid gap-1.5">
+        <div className={cn("grid", space.field)}>
           <Label htmlFor="task-priority">Пріоритет</Label>
           <NativeSelect
             id="task-priority"

@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db";
-import { createTask, deleteTask, getTask, listTasks, TaskError, updateTask } from "./repository";
+import {
+  createTask,
+  deleteTask,
+  getTask,
+  listTasks,
+  subtaskProgress,
+  TaskError,
+  updateTask,
+} from "./repository";
 import { createTaskSchema } from "./validation";
 
 let db: Db;
@@ -52,5 +60,14 @@ describe("репозиторій задач", () => {
 
   it("оновлення неіснуючої задачі — not_found", () => {
     expect(() => updateTask(42, { title: "x" }, db)).toThrow(TaskError);
+  });
+
+  it("subtaskProgress: виконано / усього по батьках, незалежно від фільтра", () => {
+    const p = mk({ title: "P" });
+    mk({ title: "a", parentId: p.id, status: "done" });
+    mk({ title: "b", parentId: p.id });
+    const solo = mk({ title: "S" });
+    expect(subtaskProgress(db)).toEqual({ [p.id]: { done: 1, total: 2 } });
+    expect(subtaskProgress(db)[solo.id]).toBeUndefined();
   });
 });
