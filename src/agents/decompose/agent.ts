@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   AgentError,
+  ToolError,
   dataBlock,
   defineTool,
   type AgentDefinition,
@@ -78,9 +79,9 @@ export const decomposeAgent: AgentDefinition<DecomposeInput, DecomposeOutput> = 
       run: ({ id }, ctx) => {
         // Лише задачі, які модель уже бачила: не даємо перебирати БД вигаданими id.
         if (ctx.unknownIds([id]).length) {
-          return {
-            error: `Task ${id} is unknown here: use ids from the task block or search_tasks.`,
-          };
+          throw new ToolError(
+            `Task ${id} is unknown here: use ids from the task block or search_tasks.`,
+          );
         }
         const task = findTask(ctx, id)!;
         return {
@@ -92,8 +93,8 @@ export const decomposeAgent: AgentDefinition<DecomposeInput, DecomposeOutput> = 
         };
       },
       summarize: (r) => {
-        const v = r as { error?: string; id?: number; subtasks?: unknown[] };
-        return v.error ? `Помилка: ${v.error}` : `#${v.id} + підзадач: ${v.subtasks?.length ?? 0}`;
+        const v = r as { id: number; subtasks: unknown[] };
+        return `#${v.id} + підзадач: ${v.subtasks.length}`;
       },
     }),
     defineTool({

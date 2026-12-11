@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ToolError } from "@/agents/runtime/agent";
 import { runAgent } from "@/agents/runtime/loop";
 import { mock, scriptedCallModel } from "@/agents/runtime/model";
 import { listTasks } from "@/lib/tasks/repository";
@@ -359,5 +360,38 @@ describe("рантайм агентів: другий прохід ревʼю", 
     const result = (callModel.calls[1].messages[2].content as { content: string }[])[0].content;
     expect(result).not.toContain("SQLITE");
     expect(JSON.stringify(res.trace)).not.toContain("SQLITE");
+  });
+
+  it("ToolError у tool: моделі — is_error з його текстом, у трейсі tool_error, запуск триває", async () => {
+    const { db } = seededDb();
+    const agent = {
+      ...fixtureAgent,
+      tools: [
+        {
+          ...fixtureAgent.tools[0],
+          run: () => {
+            throw new ToolError("Бери id лише з list_tasks.");
+          },
+        },
+      ],
+    };
+    const callModel = scriptedCallModel([
+      mock.toolUse({ name: "list_tasks", input: { status: null } }),
+      mock.final(plan([])),
+    ]);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await runAgent(agent, { hint: "" }, { db, callModel });
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect(res.status).toBe("ok");
+    expect(res.trace[0]).toMatchObject({
+      kind: "tool_error",
+      tool: "list_tasks",
+      summary: "Бери id лише з list_tasks.",
+    });
+    const result = (
+      callModel.calls[1].messages[2].content as { is_error?: boolean; content: string }[]
+    )[0];
+    expect(result).toMatchObject({ is_error: true, content: "Бери id лише з list_tasks." });
   });
 });

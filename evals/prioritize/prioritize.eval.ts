@@ -85,10 +85,14 @@ describe("агент A — пріоритизація (mock)", () => {
       mock.final({ items: [{ taskId: t.outage.id, reason: "терміново" }], summary: "x" }),
     ]);
     const res = await runPrioritize({ hoursAvailable: null }, { db, callModel });
-    expect(res.trace[0].summary).toMatch(/^Помилка: .*list_tasks/);
-    const toModel = (callModel.calls[1].messages[2].content as { content: string }[])[0].content;
-    expect(toModel).toContain("error");
-    expect(toModel).not.toContain(t.outage.title);
+    expect(res.trace[0]).toMatchObject({ kind: "tool_error", tool: "get_task" });
+    expect(res.trace[0].summary).toMatch(/list_tasks/);
+    const result = (
+      callModel.calls[1].messages[2].content as { is_error?: boolean; content: string }[]
+    )[0];
+    expect(result.is_error).toBe(true);
+    expect(result.content).toMatch(/Бери id лише з list_tasks/);
+    expect(result.content).not.toContain(t.outage.title);
     expect(res.status).toBe("ok");
   });
 

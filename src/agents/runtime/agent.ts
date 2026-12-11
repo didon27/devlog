@@ -92,6 +92,13 @@ export class AgentError extends Error {
   }
 }
 
+/**
+ * Нефатальна помилка tool з текстом для моделі: рантайм віддає її як tool_result з is_error
+ * (у трейсі — tool_error), модель може виправитись. Текст пише код агента — без даних користувача.
+ * Інші винятки tool моделі не показуються (загальний текст), AgentError зупиняє запуск.
+ */
+export class ToolError extends Error {}
+
 /** Хелпер для типізації tools без втрати типу input. */
 export function defineTool<S extends z.ZodType>(tool: AgentTool<S>): AgentTool {
   return tool as unknown as AgentTool;

@@ -179,7 +179,7 @@ describe("агент B: декомпозиція (mock)", () => {
     expect(res.proposal).toBeUndefined();
   });
 
-  it("3c. get_task з небаченим id → пояснення в результаті, модель виправляється", async () => {
+  it("3c. get_task з небаченим id → is_error з поясненням, модель виправляється", async () => {
     const { db } = seededDb();
     const t = add(db, { title: "Задача", description: "Опис" });
     const hidden = add(db, { title: "Інша" });
@@ -189,9 +189,13 @@ describe("агент B: декомпозиція (mock)", () => {
     ]);
     const res = await runDecompose(input(t.id), { db, callModel });
     expect(res.status).toBe("ok");
-    const result = (callModel.calls[1].messages[2].content as { content: string }[])[0].content;
-    expect(result).toContain("unknown");
-    expect(result).not.toContain("Інша");
+    expect(res.trace[0]).toMatchObject({ kind: "tool_error", tool: "get_task" });
+    const result = (
+      callModel.calls[1].messages[2].content as { is_error?: boolean; content: string }[]
+    )[0];
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain("unknown");
+    expect(result.content).not.toContain("Інша");
   });
 
   it("3d. суперечливий вихід (уточнення без питань) → invalid_proposal", async () => {

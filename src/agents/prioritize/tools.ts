@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineTool, type RunContext } from "@/agents/runtime/agent";
+import { ToolError, defineTool, type RunContext } from "@/agents/runtime/agent";
 import type { ReadDb } from "@/db";
 import { tasks, type Task } from "@/db/schema";
 import { PRIORITIES, type Priority, type Status } from "@/lib/tasks/constants";
@@ -107,7 +107,7 @@ function getTaskDetails(ctx: RunContext, id: number) {
   const task = all.find((t) => t.id === id);
   // Id береться лише з того, що модель уже бачила; «чужий» або вигаданий — помилка для моделі.
   if (!task || ctx.unknownIds([id]).length)
-    return { error: `Задача #${id} не знайдена серед переданих тобі. Бери id лише з list_tasks.` };
+    throw new ToolError(`Задача #${id} не знайдена серед переданих тобі. Бери id лише з list_tasks.`);
   const parent = task.parentId != null ? all.find((t) => t.id === task.parentId) : undefined;
   const subtasks = all
     .filter((t) => t.parentId === id)
@@ -154,8 +154,8 @@ export const prioritizeTools = [
     input: z.object({ id: z.number().int() }),
     run: (input, ctx) => getTaskDetails(ctx, input.id),
     summarize: (r) => {
-      const t = r as { error?: string; id?: number; subtasks?: unknown[] };
-      return t.error ? `Помилка: ${t.error}` : `#${t.id}, підзадач: ${t.subtasks?.length ?? 0}`;
+      const t = r as { id: number; subtasks: unknown[] };
+      return `#${t.id}, підзадач: ${t.subtasks.length}`;
     },
   }),
 ];

@@ -1,6 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { Db } from "@/db";
-import { AgentError, createContext, type AgentDefinition, type RunContext } from "./agent";
+import {
+  AgentError,
+  ToolError,
+  createContext,
+  type AgentDefinition,
+  type RunContext,
+} from "./agent";
 import { hasApiKey, isMock, resolveModel } from "./config";
 import { MockExhaustedError, realCallModel, scriptedCallModel, type CallModel } from "./model";
 import { toApiSchema } from "./schema";
@@ -192,6 +198,10 @@ async function loop<Input, Output>(
             out = await tool.run(parsed.data, ctx);
           } catch (e) {
             if (e instanceof AgentError) throw e; // фатальна помилка агента
+            if (e instanceof ToolError) {
+              errorResult(e.message); // текст для моделі від коду tool
+              continue;
+            }
             // Деталі (SQL, стек) — лише в лог сервера; моделі й UI — загальний текст.
             console.error(`[agent ${def.name}] tool ${tool.name} failed`, e);
             errorResult(
