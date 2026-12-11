@@ -188,12 +188,13 @@ export function TaskBoard({
       ) : (
         <div className={cn("grid", space.group)}>
           {grouped.map((t) => (
-            <div key={t.id} className={cn("grid", space.group)}>
-              <TaskItem task={t} progress={progress[t.id]} actions={actions} />
-              {t.children.map((c) => (
-                <TaskItem key={c.id} task={c} isChild actions={actions} />
-              ))}
-            </div>
+            <TaskItem
+              key={t.id}
+              task={t}
+              subtasks={t.children}
+              progress={progress[t.id]}
+              actions={actions}
+            />
           ))}
         </div>
       )}

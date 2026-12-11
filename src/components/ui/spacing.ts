@@ -25,8 +25,10 @@ export const space = {
   selectField: "pl-2.5 pr-8",
   /** Стрілка select: той самий відступ від правого краю, що й текст від лівого. */
   selectIcon: "right-2.5",
-  /** Підзадача під батьком. */
-  indent: "ml-8",
+  /** Компактний рядок підзадачі всередині картки батька. */
+  row: "px-2 py-1",
+  /** Розгорнуті деталі підзадачі під її рядком (невеликий відступ від краю рядка). */
+  rowDetails: "pb-1 pl-2",
 } as const;
 
 export type SpaceRole = keyof typeof space;

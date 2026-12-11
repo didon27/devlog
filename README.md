@@ -62,7 +62,8 @@ CI (`.github/workflows/ci.yml`) з `LLM_MOCK=true` ганяє `typecheck`, `lint
 - **Застосування пропозицій** — `POST /api/apply`. Endpoint приймає лише дії `create_task`, які користувач
   підтвердив у UI, і виконує їх однією транзакцією з тією ж валідацією, що й CRUD. Через нього йдуть підзадачі
   від B і нові задачі від D.
-- **UI** — shadcn/ui (Tailwind). Спільні компоненти агентів (`src/components/agents/shared/`): кнопка агента,
+- **UI** — shadcn/ui (Tailwind). Задача — картка з кольоровою плашкою статусу (сірий / синій / зелений), опис
+  в один рядок; підзадачі — компактні рядки всередині картки батька; клік по назві задачі згортає і розгортає їх. Спільні компоненти агентів (`src/components/agents/shared/`): кнопка агента,
   стан «немає ключа», статус запуску, трейс кроків, діалог підтвердження пропозиції.
 
 ### Спільні правила агентів
@@ -106,7 +107,7 @@ CI (`.github/workflows/ci.yml`) з `LLM_MOCK=true` ганяє `typecheck`, `lint
 
 ### B. Розбити на підзадачі (`decompose`)
 
-[docs/agents/decompose.md](docs/agents/decompose.md) · кнопка «Розбити» в рядку задачі.
+[docs/agents/decompose.md](docs/agents/decompose.md) · кнопка «Розбити» на задачі верхнього рівня.
 
 - **Вхід:** `taskId` і відповіді на уточнення (до 2 раундів). Підзадачу розбити не можна (`is_subtask`).
 - **Tools** (лише читання):
@@ -130,7 +131,7 @@ CI (`.github/workflows/ci.yml`) з `LLM_MOCK=true` ганяє `typecheck`, `lint
 
 ### C. Статус-апдейт (`status-update`)
 
-[docs/agents/status-update.md](docs/agents/status-update.md) · кнопка «Статус-апдейт» у рядку задачі.
+[docs/agents/status-update.md](docs/agents/status-update.md) · кнопка «Статус-апдейт» на задачі верхнього рівня.
 
 - **Вхід:** `taskId`, аудиторія (`team` / `management`), необовʼязкові нотатки.
 - **Tools** (лише читання): `get_task`.
