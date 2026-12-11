@@ -12,6 +12,8 @@ import {
   type Status,
 } from "@/lib/tasks/constants";
 import { cn } from "@/lib/utils";
+import { DecomposeAgent } from "@/components/agents/decompose/decompose-agent";
+import { StatusUpdateAgent } from "@/components/agents/status-update/status-update-agent";
 import { NativeSelect } from "./native-select";
 
 const PRIORITY_CLASS: Record<Priority, string> = {
@@ -25,6 +27,8 @@ export type TaskActions = {
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
   onAddSubtask: (task: Task) => void;
+  /** Після застосування пропозиції агента — перезавантажити список. */
+  onChanged: () => void;
 };
 
 export function TaskItem({
@@ -76,6 +80,9 @@ export function TaskItem({
         ))}
       </NativeSelect>
       <div className="flex gap-1">
+        {/* Точки монтування агентів B і C. Декомпозиція — лише для задач верхнього рівня. */}
+        {!isSub && <DecomposeAgent task={task} onChanged={actions.onChanged} />}
+        <StatusUpdateAgent task={task} />
         {!isSub && (
           <Button
             variant="ghost"

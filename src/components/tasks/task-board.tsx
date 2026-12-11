@@ -14,6 +14,8 @@ import {
 import type { Task } from "@/db/schema";
 import { STATUSES, STATUS_LABEL, type Status } from "@/lib/tasks/constants";
 import { groupTasks } from "@/lib/tasks/sort";
+import { PrioritizeAgent } from "@/components/agents/prioritize/prioritize-agent";
+import { TriageAgent } from "@/components/agents/triage/triage-agent";
 import { tasksApi } from "./api";
 import { NativeSelect } from "./native-select";
 import { TaskForm, type FormTarget } from "./task-form";
@@ -94,6 +96,7 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
       setToDelete(task);
     },
     onAddSubtask: (task) => setForm({ mode: "create", parentId: task.id, parentTitle: task.title }),
+    onChanged: () => void refresh(),
   };
 
   async function confirmDelete() {
@@ -142,7 +145,12 @@ export function TaskBoard({ initialTasks }: { initialTasks: Task[] }) {
           <option value="desc">{sort === "priority" ? "Високий → низький" : "Спершу нові"}</option>
           <option value="asc">{sort === "priority" ? "Низький → високий" : "Спершу старі"}</option>
         </NativeSelect>
-        <Button className="ml-auto" onClick={() => setForm({ mode: "create", parentId: null })}>
+        {/* Точки монтування агентів A і D. */}
+        <div className="ml-auto flex gap-2">
+          <PrioritizeAgent />
+          <TriageAgent onChanged={() => void refresh()} />
+        </div>
+        <Button onClick={() => setForm({ mode: "create", parentId: null })}>
           <Plus /> Нова задача
         </Button>
       </div>

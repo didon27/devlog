@@ -6,6 +6,10 @@ import path from "node:path";
 import * as schema from "./schema";
 
 export type Db = BetterSQLite3Database<typeof schema>;
+/** Лише читання: агенти отримують тільки select (запис — через /api/apply після підтвердження). */
+export type ReadDb = Pick<Db, "select">;
+/** Зʼєднання або транзакція — репозиторій працює з обома. */
+export type DbLike = Db | Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Створює зʼєднання і застосовує міграції. Для тестів — шлях ":memory:". */
 export function createDb(file: string): Db {

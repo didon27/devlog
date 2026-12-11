@@ -2,7 +2,8 @@ import { z } from "zod";
 import { PRIORITIES, STATUSES } from "./constants";
 
 const title = z.string().trim().min(1, "Назва обовʼязкова").max(200, "Назва до 200 символів");
-const description = z.string().max(5000, "Опис до 5000 символів");
+export const DESCRIPTION_MAX = 5000;
+const description = z.string().max(DESCRIPTION_MAX, `Опис до ${DESCRIPTION_MAX} символів`);
 
 export const createTaskSchema = z.object({
   title,
