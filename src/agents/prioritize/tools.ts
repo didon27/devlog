@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { ToolError, defineTool, type RunContext } from "@/agents/runtime/agent";
+import { defineTool } from "@/agents/runtime/agent";
+import { getTaskTool, seeWithParents } from "@/agents/shared/tasks";
 import type { ReadDb } from "@/db";
 import { tasks, type Task } from "@/db/schema";
 import { PRIORITIES, type Priority, type Status } from "@/lib/tasks/constants";
 import { PRIORITY_RANK } from "@/lib/tasks/sort";
 
 const DAY_MS = 86_400_000;
-const DESCRIPTION_LIMIT = 1000;
 const OPEN_STATUSES = ["todo", "in-progress"] as const;
 
 const daysSince = (iso: string, now: number) =>
@@ -101,29 +101,6 @@ export function overview(db: ReadDb, staleDays = DEFAULT_STALE_DAYS, now = Date.
   };
 }
 
-function getTaskDetails(ctx: RunContext, id: number) {
-  const now = Date.now();
-  const all = ctx.db.select().from(tasks).all();
-  const task = all.find((t) => t.id === id);
-  // Id береться лише з того, що модель уже бачила; «чужий» або вигаданий — помилка для моделі.
-  if (!task || ctx.unknownIds([id]).length)
-    throw new ToolError(
-      `Задача #${id} не знайдена серед переданих тобі. Бери id лише з list_tasks.`,
-    );
-  const parent = task.parentId != null ? all.find((t) => t.id === task.parentId) : undefined;
-  const subtasks = all
-    .filter((t) => t.parentId === id)
-    .map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority }));
-  ctx.see(subtasks);
-  if (parent) ctx.see([parent]);
-  return {
-    ...toRow(task, openChildrenCount(all), now),
-    description: task.description.slice(0, DESCRIPTION_LIMIT),
-    parent: parent ? { id: parent.id, title: parent.title, status: parent.status } : null,
-    subtasks,
-  };
-}
-
 export const prioritizeTools = [
   defineTool({
     name: "get_overview",
@@ -141,23 +118,22 @@ export const prioritizeTools = [
     description:
       "List open tasks (never done ones), highest priority first, then oldest. Filters: status (null = todo and in-progress), priority, minAgeDays (created at least N days ago). Returns id, title, status, priority, ageDays, daysSinceUpdate, parentId, openSubtasks. No descriptions.",
     input: listTasksInput,
-    run: (input, ctx) => {
-      const rows = ctx.see(queryOpenTasks(ctx.db, input));
-      // parentId теж віддаємо моделі — батька реєструємо, щоб get_task(parentId) працював.
-      ctx.see(rows.flatMap((r) => (r.parentId != null ? [{ id: r.parentId }] : [])));
-      return rows;
-    },
+    // parentId теж віддаємо моделі — батька реєструємо, щоб get_task(parentId) працював.
+    run: (input, ctx) => seeWithParents(ctx, queryOpenTasks(ctx.db, input)),
     summarize: (r) => `Задач: ${(r as unknown[]).length}`,
   }),
-  defineTool({
-    name: "get_task",
+  getTaskTool({
     description:
       "Full task by id (only ids you already got from list_tasks or get_task): description, parent and subtasks with their statuses. Use for parents with open subtasks or unclear titles.",
-    input: z.object({ id: z.number().int() }),
-    run: (input, ctx) => getTaskDetails(ctx, input.id),
-    summarize: (r) => {
-      const t = r as { id: number; subtasks: unknown[] };
-      return `#${t.id}, підзадач: ${t.subtasks.length}`;
+    unknownIdHint: "use ids from list_tasks or get_task results.",
+    extra: (task, ctx) => {
+      const now = Date.now();
+      const { ageDays, daysSinceUpdate, openSubtasks } = toRow(
+        task,
+        openChildrenCount(ctx.db.select().from(tasks).all()),
+        now,
+      );
+      return { ageDays, daysSinceUpdate, openSubtasks };
     },
   }),
 ];

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decomposeAgent, MAX_ITERATIONS } from "@/agents/decompose/agent";
-import { runDecompose } from "@/agents/decompose/run";
+import { runDecompose, toProposal } from "@/agents/decompose/run";
+import { postprocess } from "@/agents/shared/postprocess";
 import type { DecomposeInput, DecomposeOutput } from "@/agents/decompose/schema";
 import { toApiSchema } from "@/agents/runtime/schema";
 import { mock, realCallModel, scriptedCallModel } from "@/agents/runtime/model";
-import { createTask, listTasks } from "@/lib/tasks/repository";
+import { createTask, deleteTask, listTasks } from "@/lib/tasks/repository";
 import { createTaskSchema } from "@/lib/tasks/validation";
 import { realModelIt, seededDb } from "../helpers";
 
@@ -198,6 +199,51 @@ describe("агент B: декомпозиція (mock)", () => {
     expect(result.is_error).toBe(true);
     expect(result.content).toContain("unknown");
     expect(result.content).not.toContain("Інша");
+  });
+
+  it("3g. search_tasks реєструє батьків знайдених: get_task(parentId) і батько в existing проходять", async () => {
+    const { db } = seededDb();
+    const t = add(db, { title: "Експорт у CSV", description: "Вивантаження задач" });
+    const otherParent = add(db, { title: "Інтеграції" });
+    const found = add(db, { title: "CSV-імпорт", parentId: otherParent.id });
+    const callModel = scriptedCallModel([
+      mock.toolUse({ name: "search_tasks", input: { query: "csv-імпорт", limit: 5 } }),
+      mock.toolUse({ name: "get_task", input: { id: otherParent.id } }),
+      mock.final(subtasks(["Крок"], [{ taskId: otherParent.id, note: "суміжна робота" }])),
+    ]);
+    const res = await runDecompose(input(t.id), { db, callModel });
+    expect(res.status).toBe("ok");
+    expect(res.trace.some((s) => s.kind === "tool_error")).toBe(false);
+    expect(res.trace[1]).toMatchObject({ kind: "tool_call", tool: "get_task" });
+    expect(res.trace[1].summary).toBe(`#${otherParent.id}, підзадач: 1`);
+    expect(res.proposal?.existing.map((e) => e.taskId)).toEqual([otherParent.id]);
+    expect(found.parentId).toBe(otherParent.id);
+  });
+
+  it("3h. задачу з existing видалено між циклом і збагаченням → прибрано з кроком postprocess", async () => {
+    const { db } = seededDb();
+    const t = add(db, { title: "Задача", description: "Опис" });
+    const gone = add(db, { title: "Схожа задача" });
+    const kept = add(db, { title: "Інша схожа" });
+    deleteTask(gone.id, db);
+    const output = subtasks(
+      ["Крок"],
+      [
+        { taskId: gone.id, note: "видалена" },
+        { taskId: kept.id, note: "лишається" },
+      ],
+    );
+    const res = postprocess(
+      "decompose",
+      { status: "ok", proposal: output, trace: [{ iteration: 2, kind: "final", summary: "ok" }] },
+      (o, ctx) => toProposal(t.id, o, db, ctx),
+    );
+    expect(res.proposal?.existing.map((e) => e.taskId)).toEqual([kept.id]);
+    expect(res.trace.at(-1)).toMatchObject({
+      iteration: 2,
+      kind: "postprocess",
+      summary: `«Вже є» #${gone.id} прибрано: задачу вже видалено`,
+    });
   });
 
   it("3d. суперечливий вихід (уточнення без питань) → invalid_proposal", async () => {

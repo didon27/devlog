@@ -6,6 +6,7 @@ import {
   type RunContext,
 } from "@/agents/runtime/agent";
 import { MODELS } from "@/agents/runtime/config";
+import { localDate } from "@/agents/shared/tasks";
 import { mock } from "@/agents/runtime/model";
 import { tasks } from "@/db/schema";
 import { inArray } from "drizzle-orm";
@@ -101,7 +102,7 @@ export const prioritizeAgent: AgentDefinition<PrioritizeInput, PrioritizeOutput>
   buildUserMessage: (input) =>
     `Plan my day. Request parameters:\n${dataBlock("request", {
       hoursAvailable: input.hoursAvailable,
-      today: new Date().toISOString().slice(0, 10),
+      today: localDate(),
     })}`,
   taskIdsOf: (o) => o.items.map((i) => i.taskId),
   validate: (o, ctx) => {

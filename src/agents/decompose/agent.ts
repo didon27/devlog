@@ -2,7 +2,6 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   AgentError,
-  ToolError,
   dataBlock,
   defineTool,
   type AgentDefinition,
@@ -10,6 +9,7 @@ import {
 } from "@/agents/runtime/agent";
 import { MODELS } from "@/agents/runtime/config";
 import { mock } from "@/agents/runtime/model";
+import { briefTask, getTaskTool, searchTasksByText, seeWithParents } from "@/agents/shared/tasks";
 import { tasks, type Task } from "@/db/schema";
 import {
   decomposeOutput,
@@ -20,7 +20,6 @@ import {
 } from "./schema";
 
 export const MAX_ITERATIONS = 5;
-const DESCRIPTION_PREVIEW = 1000;
 
 function findTask(ctx: RunContext, id: number): Task | undefined {
   return ctx.db.select().from(tasks).where(eq(tasks.id, id)).get();
@@ -37,14 +36,6 @@ export function loadTarget(ctx: RunContext, taskId: number): Task {
   if (task.parentId != null) throw new AgentError("is_subtask");
   return task;
 }
-
-const brief = (t: Task) => ({
-  id: t.id,
-  title: t.title,
-  status: t.status,
-  priority: t.priority,
-  parentId: t.parentId,
-});
 
 const SYSTEM = `You are a task decomposition agent inside an engineering team's task tracker.
 Goal: split ONE task (given in the <data label="task"> block) into concrete subtasks the team can pick up, without duplicating work that already exists.
@@ -71,31 +62,10 @@ export const decomposeAgent: AgentDefinition<DecomposeInput, DecomposeOutput> = 
   maxIterations: MAX_ITERATIONS,
   system: SYSTEM,
   tools: [
-    defineTool({
-      name: "get_task",
+    getTaskTool({
       description:
-        "Get a task by id with its description and its subtasks. Use ids from the task block or from search_tasks.",
-      input: z.object({ id: z.number().int() }),
-      run: ({ id }, ctx) => {
-        // Лише задачі, які модель уже бачила: не даємо перебирати БД вигаданими id.
-        if (ctx.unknownIds([id]).length) {
-          throw new ToolError(
-            `Task ${id} is unknown here: use ids from the task block or search_tasks.`,
-          );
-        }
-        const task = findTask(ctx, id)!;
-        return {
-          ...brief(task),
-          description: task.description.slice(0, DESCRIPTION_PREVIEW),
-          subtasks: ctx
-            .see(subtasksOf(ctx, id))
-            .map((t) => ({ id: t.id, title: t.title, status: t.status, priority: t.priority })),
-        };
-      },
-      summarize: (r) => {
-        const v = r as { id: number; subtasks: unknown[] };
-        return `#${v.id} + підзадач: ${v.subtasks.length}`;
-      },
+        "Get a task by id with its description, parent and subtasks. Use ids from the task block, search_tasks or get_task results.",
+      unknownIdHint: "use ids from the task block, search_tasks or get_task results.",
     }),
     defineTool({
       name: "search_tasks",
@@ -105,16 +75,9 @@ export const decomposeAgent: AgentDefinition<DecomposeInput, DecomposeOutput> = 
         query: z.string().trim().min(2).max(100),
         limit: z.number().int().min(1).max(10),
       }),
-      run: ({ query, limit }, ctx) => {
-        const q = query.toLocaleLowerCase();
-        // Пошук у JS: SQLite LIKE не ігнорує регістр для кирилиці.
-        const found = ctx.db
-          .select()
-          .from(tasks)
-          .all()
-          .filter((t) => `${t.title}\n${t.description}`.toLocaleLowerCase().includes(q));
-        return ctx.see(found.slice(0, limit)).map(brief);
-      },
+      // parentId знайдених віддаємо моделі — батьків реєструємо (get_task(parentId), existing).
+      run: ({ query, limit }, ctx) =>
+        seeWithParents(ctx, searchTasksByText(ctx.db, query).slice(0, limit)).map(briefTask),
       summarize: (r) => `Знайдено: ${(r as unknown[]).length}`,
     }),
   ],

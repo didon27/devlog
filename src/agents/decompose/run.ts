@@ -1,7 +1,9 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { runAgent, type RunDeps } from "@/agents/runtime/loop";
 import type { AgentResponse, TraceStep } from "@/agents/runtime/types";
-import { getDb } from "@/db";
+import { postprocess, type PostprocessContext } from "@/agents/shared/postprocess";
+import { tasksById } from "@/agents/shared/tasks";
+import { getDb, type ReadDb } from "@/db";
 import { tasks } from "@/db/schema";
 import { decomposeAgent } from "./agent";
 import {
@@ -22,7 +24,6 @@ export async function runDecompose(
   deps: RunDeps = {},
 ): Promise<AgentResponse<DecomposeProposal>> {
   const res = await runAgent(decomposeAgent, input, deps);
-  const { proposal: output, ...rest } = res;
   const lastIteration = res.trace.at(-1)?.iteration ?? 0;
 
   if (
@@ -46,23 +47,8 @@ export async function runDecompose(
       trace,
     };
   }
-  if (res.status !== "ok" || !output) return rest;
-
-  try {
-    const db = deps.db ?? getDb();
-    return { ...rest, proposal: toProposal(input.taskId, output, db, res.trace, lastIteration) };
-  } catch (e) {
-    // Помилка постобробки не має губити трейс реального циклу.
-    console.error("[agent decompose] postprocess failed", e);
-    return {
-      status: "error",
-      error: { code: "internal", message: "Внутрішня помилка агента." },
-      trace: [
-        ...res.trace,
-        { iteration: lastIteration, kind: "error", summary: "internal: збій постобробки" },
-      ],
-    };
-  }
+  const db = deps.db ?? getDb();
+  return postprocess("decompose", res, (output, ctx) => toProposal(input.taskId, output, db, ctx));
 }
 
 const REASON_LABEL = {
@@ -70,12 +56,11 @@ const REASON_LABEL = {
   repeated: "повтор у пропозиції",
 } as const;
 
-function toProposal(
+export function toProposal(
   parentId: number,
   output: DecomposeOutput,
-  db: NonNullable<RunDeps["db"]>,
-  trace: TraceStep[],
-  iteration: number,
+  db: ReadDb,
+  { note }: PostprocessContext,
 ): DecomposeProposal {
   // Дубль — точний збіг назви з наявною підзадачею або з попереднім пунктом: прибираємо лише пункт.
   const existingTitles = new Set(
@@ -98,11 +83,7 @@ function toProposal(
         : null;
     if (reason) {
       removedDuplicates.push({ title: s.title, reason });
-      trace.push({
-        iteration,
-        kind: "postprocess",
-        summary: `Прибрано дубль (${REASON_LABEL[reason]}): «${s.title}»`,
-      });
+      note(`Прибрано дубль (${REASON_LABEL[reason]}): «${s.title}»`);
       continue;
     }
     proposed.add(key);
@@ -110,14 +91,20 @@ function toProposal(
   }
 
   // Id у existing рантайм уже перевірив (є в БД і бачені в запуску); назви — з БД, а не від моделі.
-  const ids = (output.existing ?? []).map((e) => e.taskId);
-  const rows = ids.length ? db.select().from(tasks).where(inArray(tasks.id, ids)).all() : [];
-  const byId = new Map(rows.map((t) => [t.id, t]));
+  const byId = tasksById(
+    db,
+    (output.existing ?? []).map((e) => e.taskId),
+  );
   // Без самої задачі і без повторів одного id (перший запис виграє).
   const shown = new Set<number>([parentId]);
   const existing = (output.existing ?? []).flatMap((e) => {
     const t = byId.get(e.taskId);
-    if (!t || shown.has(t.id)) return [];
+    if (!t) {
+      // Видалена між циклом і збагаченням — як у A: крок постобробки, а не мовчки.
+      note(`«Вже є» #${e.taskId} прибрано: задачу вже видалено`);
+      return [];
+    }
+    if (shown.has(t.id)) return [];
     shown.add(t.id);
     return [{ taskId: t.id, title: t.title, status: t.status, note: e.note }];
   });

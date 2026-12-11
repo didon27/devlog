@@ -40,8 +40,8 @@ const decomposeInput = z.object({
 
 | Tool | Вхід (Zod) | Повертає | Побічні ефекти |
 |---|---|---|---|
-| `get_task` | `{ id: int }` | Задача з описом (до 1000 символів) і її підзадачами (`id, title, status, priority`). Id, якого модель ще не бачила → `ToolError` → `tool_result` з `is_error` і поясненням «…use ids from the task block or search_tasks» (у трейсі — `tool_error`). | `ctx.see` (підзадачі) |
-| `search_tasks` | `{ query: string 2–100, limit: int 1–10 }` | Задачі, у назві або описі яких є `query` (без урахування регістру, усі статуси; сама задача теж може потрапити — модель її ігнорує): `id, title, status, priority, parentId`. Порожній список — теж відповідь. | `ctx.see` |
+| `get_task` | `{ id: int }` | Спільний tool (`getTaskTool`, `src/agents/shared/tasks.ts`): `id, title, status, priority, parentId`, опис (до 1000 символів), батько (`id, title, status`) і підзадачі (`id, title, status, priority`). Id, якого модель ще не бачила → `ToolError` → `tool_result` з `is_error` і поясненням «…use ids from the task block, search_tasks or get_task results.» (у трейсі — `tool_error`). | `ctx.see` (підзадачі, батько) |
+| `search_tasks` | `{ query: string 2–100, limit: int 1–10 }` | Задачі, у назві або описі яких є `query` (без урахування регістру, усі статуси; сама задача теж може потрапити — модель її ігнорує): `id, title, status, priority, parentId`. Порожній список — теж відповідь. | `seeWithParents` (знайдені і їхні батьки — `get_task(parentId)` і батько в `existing` проходять перевірку id) |
 
 `get_task` на саму задачу = «подивитись наявні підзадачі». На інші знайдені задачі — щоб зрозуміти, чи вони вже
 покривають частину роботи.
@@ -112,7 +112,9 @@ const decomposeOutput = z.object({
   Якщо прибрано все — `subtasks: []`, UI показує, що нового немає.
   У пропозиції для UI кожен прибраний пункт має причину: `existing_subtask` або `repeated`.
 - `existing` для UI: назви беруться з БД; сама задача і повтори одного id відкидаються (перший запис лишається).
-- Збій постобробки (читання БД після циклу) → `error` / `internal`, трейс циклу зберігається.
+  Задача, видалена між циклом і збагаченням, прибирається з кроком `postprocess` «"Вже є" #N прибрано: задачу вже видалено».
+- Постобробка — через спільний `postprocess` (`src/agents/shared/postprocess.ts`): збій (читання БД після циклу) →
+  `error` / `internal`, трейс циклу зберігається.
 - Fallback: невалідний вихід → жодної часткової пропозиції. Помилка — в UI разом із трейсом.
 
 ## Підтвердження
@@ -129,7 +131,7 @@ const decomposeOutput = z.object({
 ## Трейс у UI
 
 Спільний `AgentTrace` з реального циклу: ітерація, tool і валідовані аргументи (`search_tasks {query: "міграц"}`),
-підсумок (`summarize`: «Знайдено: 2», «#12 + 3 підзадачі»), помилки tools, примітка про останній крок,
+підсумок (`summarize`: «Знайдено: 2», «#12, підзадач: 3»), помилки tools, примітка про останній крок,
 уточнення / фінал / причина зупинки. Показується згорнутим у діалозі пропозиції, у формі уточнень і при помилці.
 
 ## Модель
@@ -142,7 +144,7 @@ const decomposeOutput = z.object({
 
 `mockScript(input, ctx)` читає задачу з БД і обирає сценарій, щоб у `LLM_MOCK=true` було видно обидва шляхи:
 опис порожній і відповідей немає → `clarification` з 2 питаннями; інакше → `get_task` (якщо є підзадачі) →
-`search_tasks` за першим словом назви → фінал з 3 шаблонними підзадачами. Цикл, валідація і трейс — ті самі.
+`search_tasks` за найдовшим словом назви (або всією назвою, якщо слова коротші за 2 символи) → фінал з 3 шаблонними підзадачами. Цикл, валідація і трейс — ті самі.
 
 ## 2 кейси збою (для README)
 
@@ -159,6 +161,8 @@ const decomposeOutput = z.object({
 | 1 | Чітка задача з 1 підзадачею; скрипт: `get_task` → `search_tasks` → фінал з 3 підзадачами і `existing` | `ok` | схема, трейс `tool_call×2, final`, БД без змін | mock |
 | 2 | Розмита задача без опису → `clarification`; повторний запуск з відповідями → `subtasks` | `needs_clarification`, потім `ok`; відповіді в блоці `<data label="clarifications">` другого запиту | статуси, вміст першого user-повідомлення | mock |
 | 3 | Фінал з назвою, що збігається з наявною підзадачею (інший регістр); окремо — `existing` з id 9999 | `ok` без дубля, у трейсі «Прибрано дубль»; `unknown_task_id` | вміст пропозиції, трейс, код помилки | mock |
+| 3g | `search_tasks` знаходить підзадачу іншої задачі → `get_task(parentId)` → батько в `existing` | `ok`, без `tool_error`, батько в `existing` | трейс, вміст | mock |
+| 3h | Задачу з `existing` видалено між циклом і збагаченням (`toProposal` через `postprocess`) | пункт прибрано, крок `postprocess` | вміст `existing`, трейс | mock |
 | 3e | Усі пункти — дублі наявних підзадач | `ok`, `subtasks: []`, пояснення є | вміст пропозиції | mock |
 | 3f | `existing` із самою задачею і двома записами одного id | лишається один запис | вміст `existing` | mock |
 | 4 | Модель викликає tools без кінця | `iteration_limit` після 5 ітерацій | статус, ітерації ≤ 5 | mock |
@@ -173,7 +177,9 @@ Real-кейси — через `realModelIt` (`EVAL_REAL=true` + ключ); у C
 ## Зони файлів
 
 `src/agents/decompose/`, `src/app/api/agents/decompose/`, `src/components/agents/decompose/`,
-`evals/decompose/`, цей документ. Рантайм, спільні компоненти, `/api/apply`, `.env.example`, `package.json` — не змінюються.
+`evals/decompose/`, цей документ. Під час паралельної роботи (worktree) рантайм, спільні компоненти, `/api/apply`,
+`.env.example`, `package.json` не змінювались; після мерджу в `main` змінено рантайм (`ToolError`, блок даних у результатах
+tools, крок `postprocess`), `AgentTrace` і додано спільне для агентів `src/agents/shared/`.
 Пропси точки монтування (`task`, `onChanged`) лишаються як є.
 
 ## Рішення автора

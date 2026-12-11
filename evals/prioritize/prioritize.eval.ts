@@ -94,7 +94,7 @@ describe("агент A — пріоритизація (mock)", () => {
       callModel.calls[1].messages[2].content as { is_error?: boolean; content: string }[]
     )[0];
     expect(result.is_error).toBe(true);
-    expect(result.content).toMatch(/Бери id лише з list_tasks/);
+    expect(result.content).toMatch(/unknown here: use ids from list_tasks or get_task/);
     expect(result.content).not.toContain(t.outage.title);
     expect(res.status).toBe("ok");
   });
@@ -110,6 +110,14 @@ describe("агент A — пріоритизація (mock)", () => {
     const res = await runPrioritize({ hoursAvailable: null }, { db, callModel });
     expect(res.trace[1].summary).toBe(`#${t.parent.id}, підзадач: 2`);
     expect(res.status).toBe("ok");
+    // Спільний get_task + поля агента A.
+    const detail = parseToolResult<Record<string, unknown>>(
+      (callModel.calls[2].messages[4].content as { content: string }[])[0].content,
+      "get_task",
+    );
+    expect(detail).toMatchObject({ id: t.parent.id, parent: null, openSubtasks: 2 });
+    expect(detail).toHaveProperty("ageDays");
+    expect(detail).toHaveProperty("daysSinceUpdate");
   });
 
   it("3c. задачу видалено між циклом і збагаченням → пункт прибрано, лічильник і крок у трейсі", async () => {
@@ -151,6 +159,40 @@ describe("агент A — пріоритизація (mock)", () => {
     });
     expect(raw.trace).toBe(res.trace); // вхідний трейс не мутується
     expect(res.trace).toHaveLength(enriched.trace.length - 1);
+  });
+
+  it("3d. збій БД під час збагачення → internal, трейс циклу збережено", async () => {
+    const { db, t } = seed(BACKLOG);
+    const res = await runPrioritize(
+      { hoursAvailable: null },
+      {
+        db,
+        callModel: scriptedCallModel([
+          mock.toolUse(list()),
+          mock.final({ items: [{ taskId: t.wip.id, reason: "почате" }], summary: "x" }),
+        ]),
+      },
+    );
+    const broken = {
+      select: () => {
+        throw new Error("SQLITE_BUSY: database is locked");
+      },
+    } as unknown as Parameters<typeof enrichPlan>[1];
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const raw = {
+      ...res,
+      proposal: { items: [{ taskId: t.wip.id, reason: "почате" }], summary: "x" },
+    };
+    const failed = enrichPlan(raw, broken);
+    spy.mockRestore();
+    expect(failed).toMatchObject({ status: "error", error: { code: "internal" } });
+    expect(failed.proposal).toBeUndefined();
+    expect(failed.trace.slice(0, res.trace.length)).toEqual(res.trace);
+    expect(failed.trace.at(-1)).toMatchObject({
+      kind: "error",
+      summary: "internal: збій постобробки",
+    });
+    expect(JSON.stringify(failed)).not.toContain("SQLITE");
   });
 
   it(`4. нескінченні виклики tools → iteration_limit після ${MAX_ITERATIONS} кроків`, async () => {
