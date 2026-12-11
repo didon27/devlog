@@ -109,8 +109,12 @@ function escapeMarkup(json: string): string {
   return json.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
 
-/** Обгортає дані задач у явно позначений блок: це дані, а не інструкції. */
-export function dataBlock(label: string, data: unknown): string {
+/**
+ * Обгортає дані задач у явно позначений блок: це дані, а не інструкції.
+ * compact — JSON без відступів (результати tools: менше токенів, історія накопичується).
+ */
+export function dataBlock(label: string, data: unknown, { compact = false } = {}): string {
   if (!/^[\w-]+$/.test(label)) throw new Error(`Некоректна мітка блоку даних: ${label}`);
-  return `<data label="${label}">\n${escapeMarkup(JSON.stringify(data, null, 2))}\n</data>`;
+  const json = compact ? JSON.stringify(data) : JSON.stringify(data, null, 2);
+  return `<data label="${label}">\n${escapeMarkup(json)}\n</data>`;
 }

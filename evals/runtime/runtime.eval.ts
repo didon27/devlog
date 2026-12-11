@@ -40,7 +40,13 @@ describe("рантайм агентів (mock)", () => {
     expect(second[1].role).toBe("assistant");
     const results = second[2].content as { type: string; tool_use_id: string; content: string }[];
     expect(results[0].type).toBe("tool_result");
-    // Результат tool — позначений блок даних, не голий JSON.
+    // Результат tool — позначений блок даних з компактним JSON, не голий JSON.
+    expect(results[0].content).toBe(
+      `<data label="tool_list_tasks">\n${JSON.stringify([
+        { id: tasks[0].id, title: "A" },
+        { id: tasks[1].id, title: "B" },
+      ])}\n</data>`,
+    );
     expect(parseToolResult<{ title: string }[]>(results[0].content, "list_tasks")).toEqual([
       { id: tasks[0].id, title: "A" },
       { id: tasks[1].id, title: "B" },

@@ -8,6 +8,7 @@ const KIND_LABEL: Record<TraceStep["kind"], string> = {
   clarification: "уточнення",
   stop: "зупинка",
   error: "помилка",
+  postprocess: "постобробка",
 };
 
 /** Кроки реального агентного циклу (будується рантаймом, не моделлю). */

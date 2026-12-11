@@ -100,7 +100,7 @@ function toProposal(
       removedDuplicates.push({ title: s.title, reason });
       trace.push({
         iteration,
-        kind: "final",
+        kind: "postprocess",
         summary: `Прибрано дубль (${REASON_LABEL[reason]}): «${s.title}»`,
       });
       continue;

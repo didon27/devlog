@@ -25,7 +25,15 @@ export type AgentErrorCode = StandardErrorCode | (string & {});
 
 export type TraceStep = {
   iteration: number;
-  kind: "tool_call" | "tool_error" | "final" | "clarification" | "stop" | "error";
+  kind:
+    | "tool_call"
+    | "tool_error"
+    | "final"
+    | "clarification"
+    | "stop"
+    | "error"
+    /** Постобробка агента після циклу (не крок моделі): напр. прибраний пункт пропозиції. */
+    | "postprocess";
   /** Короткий опис кроку для UI. */
   summary: string;
   tool?: string;

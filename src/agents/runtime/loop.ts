@@ -218,11 +218,12 @@ async function loop<Input, Output>(
             summary: summarize(tool.summarize, out),
           });
           // Результат tool — дані користувачів (назви, описи): позначений блок, як у user-повідомленні;
-          // текст не може закрити блок. undefined не серіалізується — віддаємо моделі явний null.
+          // текст не може закрити блок. Компактний JSON — результати накопичуються в історії.
+          // undefined не серіалізується — віддаємо моделі явний null.
           results.push({
             type: "tool_result",
             tool_use_id: block.id,
-            content: dataBlock(`tool_${tool.name}`, out ?? null),
+            content: dataBlock(`tool_${tool.name}`, out ?? null, { compact: true }),
           });
         }
         if (results.length === 0)

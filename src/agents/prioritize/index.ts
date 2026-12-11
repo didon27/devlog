@@ -43,7 +43,7 @@ export function enrichPlan(
     if (!t) {
       trace.push({
         iteration,
-        kind: "final",
+        kind: "postprocess",
         summary: `Пункт #${i.taskId} прибрано: задачу вже видалено`,
       });
       continue;

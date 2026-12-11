@@ -124,7 +124,9 @@ describe("агент B: декомпозиція (mock)", () => {
       { title: "створити   АКАУНТ", reason: "existing_subtask" },
       { title: "налаштувати доступи", reason: "repeated" },
     ]);
-    expect(res.trace.filter((s) => s.summary.startsWith("Прибрано дубль"))).toHaveLength(2);
+    const removed = res.trace.filter((s) => s.summary.startsWith("Прибрано дубль"));
+    expect(removed).toHaveLength(2);
+    expect(removed.every((s) => s.kind === "postprocess")).toBe(true);
   });
 
   it("3e. прибрано всі пункти → ok з порожнім списком і поясненням", async () => {
