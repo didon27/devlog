@@ -293,3 +293,71 @@ describe("рантайм агентів: межі і контракти", () => 
     expect((await run()).trace.at(-1)?.stopReason).toBe("refusal");
   });
 });
+
+describe("рантайм агентів: другий прохід ревʼю", () => {
+  it("toApiSchema: перевикористана підсхема в $defs з optional-полем відхиляється", async () => {
+    const { toApiSchema } = await import("@/agents/runtime/schema");
+    const { z } = await import("zod");
+    const ref = z.object({ id: z.number(), note: z.string().optional() });
+    expect(() => toApiSchema(z.object({ a: ref, b: ref }), "defs")).toThrow(/note/);
+    const ok = z.object({ id: z.number(), note: z.string().nullable() });
+    expect(() => toApiSchema(z.object({ a: ok, b: ok }), "defs-ok")).not.toThrow();
+  });
+
+  it("toApiSchema: z.record (обʼєкт без полів) відхиляється; enum, nullable, масиви обʼєктів — ні", async () => {
+    const { toApiSchema } = await import("@/agents/runtime/schema");
+    const { z } = await import("zod");
+    expect(() => toApiSchema(z.object({ m: z.record(z.string(), z.number()) }), "rec")).toThrow(
+      /без полів/,
+    );
+    expect(() =>
+      toApiSchema(
+        z.object({
+          p: z.enum(["low", "high"]),
+          n: z.string().nullable(),
+          items: z.array(z.object({ id: z.number(), why: z.string() })),
+        }),
+        "legal",
+      ),
+    ).not.toThrow();
+  });
+
+  it("перед останньою ітерацією модель отримує попередження після tool_result", async () => {
+    const { callModel, run } = setup([
+      mock.toolUse({ name: "list_tasks", input: { status: null } }),
+      mock.toolUse({ name: "list_tasks", input: { status: null } }),
+      mock.final(plan([])),
+    ]);
+    const res = await run();
+    expect(res.status).toBe("ok");
+    const last = callModel.calls[2].messages.at(-1)!.content as { type: string; text?: string }[];
+    expect(last[0].type).toBe("tool_result");
+    expect(last.at(-1)).toMatchObject({ type: "text" });
+    expect(last.at(-1)!.text).toContain("останній крок");
+  });
+
+  it("виняток у tool: моделі й у трейс — загальний текст без внутрішніх деталей", async () => {
+    const { db } = seededDb();
+    const agent = {
+      ...fixtureAgent,
+      tools: [
+        {
+          ...fixtureAgent.tools[0],
+          run: () => {
+            throw new Error("SQLITE_ERROR: no such table secret_internal");
+          },
+        },
+      ],
+    };
+    const callModel = scriptedCallModel([
+      mock.toolUse({ name: "list_tasks", input: { status: null } }),
+      mock.final(plan([])),
+    ]);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await runAgent(agent, { hint: "" }, { db, callModel });
+    spy.mockRestore();
+    const result = (callModel.calls[1].messages[2].content as { content: string }[])[0].content;
+    expect(result).not.toContain("SQLITE");
+    expect(JSON.stringify(res.trace)).not.toContain("SQLITE");
+  });
+});

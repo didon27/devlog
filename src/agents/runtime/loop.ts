@@ -22,6 +22,9 @@ const MESSAGES: Record<StandardErrorCode, string> = {
   internal: "Внутрішня помилка агента.",
 };
 
+const LAST_STEP_NOTE =
+  "Наступна відповідь — останній крок: tools більше недоступні. Дай фінальну відповідь у потрібному форматі з даних, які вже маєш.";
+
 function short(value: unknown, max = 160): string {
   const s = typeof value === "string" ? value : (JSON.stringify(value) ?? String(value));
   return s.length > max ? `${s.slice(0, max)}…` : s;
@@ -189,7 +192,11 @@ async function loop<Input, Output>(
             out = await tool.run(parsed.data, ctx);
           } catch (e) {
             if (e instanceof AgentError) throw e; // фатальна помилка агента
-            errorResult(e instanceof Error ? e.message : "Помилка виконання tool");
+            // Деталі (SQL, стек) — лише в лог сервера; моделі й UI — загальний текст.
+            console.error(`[agent ${def.name}] tool ${tool.name} failed`, e);
+            errorResult(
+              "Внутрішня помилка tool. Спробуй інший запит або дай відповідь з наявних даних.",
+            );
             continue;
           }
           trace.push({
@@ -208,8 +215,17 @@ async function loop<Input, Output>(
         }
         if (results.length === 0)
           return run.fail("unexpected_stop", iteration, "tool_use без жодного виклику", stop);
-        // Усі tool_result — в одному user-повідомленні, першими в content.
-        messages.push({ role: "user", content: results });
+        // Усі tool_result — в одному user-повідомленні, першими в content; текст — лише після них.
+        const content: Anthropic.ContentBlockParam[] = [...results];
+        if (iteration + 1 === def.maxIterations) {
+          content.push({ type: "text", text: LAST_STEP_NOTE });
+          trace.push({
+            iteration,
+            kind: "stop",
+            summary: "Попереджено модель: наступний крок останній",
+          });
+        }
+        messages.push({ role: "user", content });
         continue;
       }
 

@@ -14,10 +14,16 @@ export class MockExhaustedError extends Error {
 
 let client: Anthropic | null = null;
 
-/** Лінивий клієнт: створюється при першому реальному виклику, не на рівні модуля. */
+/** Таймаут одного запиту; один повтор SDK — щоб запуск агента не висів десятки хвилин. */
+const REQUEST_TIMEOUT_MS = 300_000;
+
+/**
+ * Лінивий клієнт: створюється при першому реальному виклику, не на рівні модуля.
+ * Стрімінг + finalMessage(): SDK відхиляє не-стрімінгові запити з великим max_tokens.
+ */
 export const realCallModel: CallModel = (params) => {
-  client ??= new Anthropic();
-  return client.messages.create(params);
+  client ??= new Anthropic({ timeout: REQUEST_TIMEOUT_MS, maxRetries: 1 });
+  return client.messages.stream(params).finalMessage();
 };
 
 /** Відповіді моделі по черзі; закінчились — помилка (сценарій неповний). */

@@ -15,6 +15,11 @@ type JsonSchema = { [key: string]: unknown };
 export function toApiSchema(schema: z.ZodType, label: string): JsonSchema {
   const json = zodOutputFormat(schema).schema as JsonSchema;
   assertStrictObject(json, label);
+  // Перевикористані підсхеми SDK виносить у $defs — їх теж перевіряємо.
+  for (const key of ["$defs", "definitions"] as const) {
+    const defs = json[key] as Record<string, JsonSchema> | undefined;
+    for (const [name, def] of Object.entries(defs ?? {})) walk(def, `${label}.${key}.${name}`);
+  }
   return json;
 }
 
@@ -23,6 +28,10 @@ function assertStrictObject(node: JsonSchema, path: string) {
     throw new Error(`${path}: корінь схеми має бути object (без union на корені)`);
   }
   const props = (node.properties ?? {}) as Record<string, JsonSchema>;
+  // z.record / обʼєкт без полів: strict-схема дозволить моделі лише {} — замість цього масив обʼєктів.
+  if (Object.keys(props).length === 0) {
+    throw new Error(`${path}: обʼєкт без полів (z.record?) — використайте масив обʼєктів`);
+  }
   const required = new Set((node.required ?? []) as string[]);
   for (const [key, child] of Object.entries(props)) {
     if (!required.has(key)) {
