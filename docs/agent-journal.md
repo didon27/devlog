@@ -56,3 +56,9 @@
   (і в `CLAUDE.md` — «без хардкоду моделі в коді»). Автор вказав: перевіряючі підставлять лише ключ, тому змінна моделі
   необовʼязкова, а без неї береться дефолт за розділом «Моделі». Агент виправив правила, `CLAUDE.md` і скіл `agent-design`.
 - Автор підтвердив тлумачення «перевірки id» і вирішив не робити server-side fallbacks: при refusal достатньо повідомлення користувачу.
+- Автор попросив `.claude/settings.json`: хук для своїх промптів у `docs/agent-sessions/<гілка>.md` (файл на гілку
+  через worktree, без виділень з IDE), prettier після Write/Edit, що не падає без prettier, заборона читати `.env`
+  і `git push`, read-only git і `npm run` в allowlist, CI на GitHub Actions (typecheck, lint, test, eval, build, `LLM_MOCK=true`).
+  Агент виніс хуки в скрипти `.claude/hooks/log-prompt.sh` і `prettier.sh`, перевірив їх на тестових даних
+  у тимчасовому репо: блоки `<ide_selection>` / `<ide_opened_file>` вирізаються, промпт лише з контекстом IDE не пишеться,
+  prettier без `node_modules` тихо пропускається. CI додано до появи `package.json`, тож поки він впаде.
